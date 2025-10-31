@@ -1,0 +1,396 @@
+# Entrega Prática IV — Template de Repositório
+
+> Repositório modelo pronto para copiar/colar. Inclui: GitFlow, commits semânticos, versionamento semântico (releases), checklist de Acessibilidade (WCAG 2.1 AA), scripts de build/otimização e templates (PR, ISSUE, README profissional).
+
+---
+
+##  Objetivos deste template
+
+* Estruturar um repositório público com histórico de commits organizado.
+* Fornecer scripts para build de produção (minificação, otimização de imagens).
+* Incluir práticas de acessibilidade (WCAG 2.1 AA) com exemplos de código.
+* Prover integração contínua (CI) e autopublicação (GitHub Actions + semantic-release).
+* Templates de PR/Issue e guia rápido de GitFlow para entrega.
+
+---
+
+## Estrutura sugerida de arquivos
+
+```
+/ (raiz)
+├─ .github/
+│  ├─ workflows/ci.yml
+│  ├─ workflows/release.yml
+│  ├─ PULL_REQUEST_TEMPLATE.md
+│  └─ ISSUE_TEMPLATE.md
+├─ public/
+│  └─ index.html
+├─ src/
+│  ├─ index.js
+│  ├─ app.js
+│  ├─ styles/
+│  │  ├─ main.css
+│  │  ├─ dark.css
+│  │  └─ high-contrast.css
+│  └─ components/
+│     └─ accessible-button.js
+├─ .gitignore
+├─ package.json
+├─ README.md  <-- substituir pelo README gerado aqui
+├─ CONTRIBUTING.md
+└─ LICENSE
+```
+
+---
+
+## Git / GitHub — GitFlow e boas práticas
+
+**Modelo GitFlow simplificado**
+
+* `main` (ou `master`) — branch de produção; o código aqui corresponde a releases publicados.
+* `develop` — branch de integração contínua; integra features antes de preparar release.
+* `feature/*` — desenvolvimento de novas features. Ex: `feature/menu-acessivel`.
+* `hotfix/*` — correções críticas para `main`.
+* `release/*` — preparo final para release (version bump, testes finais).
+
+**Exemplo de fluxo (comandos):**
+
+```bash
+# criar feature
+git checkout develop
+git checkout -b feature/menu-acessivel
+# trabalhar, commitar...
+git add .
+git commit -m "feat(menu): adicionar navegação por teclado no menu principal"
+git push origin feature/menu-acessivel
+# abrir PR para develop
+```
+
+**Merge para release**
+
+```bash
+git checkout develop
+git merge --no-ff feature/menu-acessivel -m "chore: merge feature/menu-acessivel"
+# quando pronto para release
+git checkout -b release/v1.2.0
+# version bump, testes, build
+git commit -am "chore(release): bump version to 1.2.0"
+git checkout main
+git merge --no-ff release/v1.2.0
+git tag -a v1.2.0 -m "Release v1.2.0"
+git push origin main --tags
+```
+
+**Mensagens de commit semântico (conventional commits)**
+
+* `feat(scope): descrição curta` — nova funcionalidade
+* `fix(scope): descrição curta` — correção de bug
+* `chore: ...` — tarefas administrativas
+* `docs: ...` — documentação
+* `style: ...` — formatação
+* `refactor: ...` — refatoração
+* `perf: ...` — melhoria de performance
+* `test: ...` — testes
+
+**Exemplos realistas:**
+
+* `feat(header): adicionar suporte a navegação por tab`
+* `fix(login): corrigir foco perdido ao submeter formulário`
+* `docs(readme): atualizar instruções de deploy`
+
+---
+
+## Scripts e automação (package.json)
+
+Exemplo de `package.json` com scripts essenciais:
+
+```json
+{
+  "name": "meu-projeto-acessivel",
+  "version": "1.0.0",
+  "private": false,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint src --ext .js,.jsx",
+    "test": "vitest",
+    "format": "prettier --write \"src/**/*.{js,css,html}\"",
+    "optimize:images": "node scripts/optimize-images.js",
+    "ci": "npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0",
+    "eslint": "^8.0.0",
+    "prettier": "^2.0.0",
+    "imagemin": "^8.0.0",
+    "imagemin-mozjpeg": "^9.0.0",
+    "imagemin-pngquant": "^9.0.0",
+    "semantic-release": "^21.0.0"
+  }
+}
+```
+
+**Observações:**
+
+* `vite build` já gera minificação JS/CSS/HTML com esbuild/rollup.
+* Use `imagemin` (ou plugins) para compressão das imagens antes do deploy.
+
+---
+
+## CI / CD — Exemplo GitHub Actions
+
+Arquivo: `.github/workflows/ci.yml`
+
+```yaml
+name: CI
+on:
+  push:
+    branches: [ develop, main ]
+  pull_request:
+    branches: [ develop ]
+
+jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+      - name: Run accessibility tests (axe)
+        run: npx @axe-core/cli "dist/**/*.html" || true
+
+  release:
+    needs: build_and_test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semantic Release
+        uses: cycjimmy/semantic-release-action@v2
+        with:
+          extra_plugins: |
+            @semantic-release/changelog
+            @semantic-release/git
+```
+
+> Você também pode usar `peaceiris/actions-gh-pages` para publicar automaticamente a pasta `dist/` no GitHub Pages.
+
+---
+
+## Versionamento Semântico / Releases automáticas
+
+* Instale e configure `semantic-release` (configuração mínima no `package.json` ou `release.config.js`).
+* Use commits semânticos (conventional commits) para gerar changelog e bump de versão automático.
+
+Exemplo de `release.config.js` (básico):
+
+```js
+module.exports = {
+  branches: ['main', { name: 'develop', prerelease: 'beta' }],
+  plugins: [
+    '@semantic-release/commit-analyzer',
+    '@semantic-release/release-notes-generator',
+    '@semantic-release/changelog',
+    '@semantic-release/npm',
+    '@semantic-release/github',
+    ['@semantic-release/git', {
+      assets: ['package.json', 'CHANGELOG.md'],
+      message: 'chore(release): ${nextRelease.version} [skip ci]'
+    }]
+  ]
+};
+```
+
+---
+
+## Acessibilidade (WCAG 2.1 AA) — Checklist e exemplos
+
+### Checklist mínima exigida
+
+* [x] Estrutura semântica (`header`, `nav`, `main`, `footer`, `h1..h6`, `button`, `label`).
+* [x] Todos os componentes navegáveis por teclado (tab, enter, space).
+* [x] Ordem de foco lógica e visível (`:focus` styles claros).
+* [x] Contraste de pelo menos 4.5:1 para texto normal.
+* [x] Suporte a leitores de tela (labels, roles, `aria-*`).
+* [x] Alternativa textual para imagens (`alt`).
+* [x] Modo escuro e versão de alto contraste.
+
+### Exemplo: botão acessível (HTML + JS)
+
+```html
+<!-- src/components/accessible-button.js (exemplo de uso) -->
+<button id="btnEnviar" aria-label="Enviar formulário" class="btn">
+  Enviar
+</button>
+
+<script>
+// garantir ativação por Enter / Space para elementos com role=button
+const btn = document.getElementById('btnEnviar');
+btn.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    btn.click();
+  }
+});
+</script>
+```
+
+### Exemplo: formulário com labels e aria
+
+```html
+<label for="nome">Nome completo</label>
+<input id="nome" name="nome" type="text" aria-required="true" />
+```
+
+### Foco visível (CSS)
+
+```css
+:focus {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+```
+
+### Modo escuro e alto contraste
+
+* `dark.css` com variáveis `--bg`, `--text`, etc.
+* `high-contrast.css` aumenta contraste e remove gradientes e sombras fracas.
+
+```css
+:root {
+  --bg: #ffffff;
+  --text: #111111;
+}
+[data-theme='dark'] {
+  --bg: #0b0b0b;
+  --text: #f2f2f2;
+}
+[data-theme='high-contrast'] {
+  --bg: #000000;
+  --text: #ffffff;
+  --accent: #ffff00;
+}
+```
+
+**Ative com um toggle**
+
+```js
+const toggle = document.getElementById('themeToggle');
+toggle.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', current === 'dark' ? 'default' : 'dark');
+});
+```
+
+---
+
+## Otimização para Produção
+
+### Minificação
+
+* `vite build` (ou webpack terser) para minificação automática de JS/CSS.
+
+### Compressão de imagens
+
+* Script `scripts/optimize-images.js` usando `imagemin`, `imagemin-mozjpeg`, `imagemin-pngquant`.
+
+Exemplo (node): `scripts/optimize-images.js`
+
+```js
+// script simples de otimização
+const imagemin = require('imagemin');
+const mozjpeg = require('imagemin-mozjpeg');
+const pngquant = require('imagemin-pngquant');
+
+(async () => {
+  await imagemin(['public/images/*.{jpg,png}'], {
+    destination: 'public/images/optimized',
+    plugins: [mozjpeg({quality: 75}), pngquant({quality: [0.6, 0.8]})]
+  });
+  console.log('Images optimized');
+})();
+```
+
+### Gzip / Brotli
+
+* Habilitar compressão no servidor (ex: Netlify, Vercel, ou Nginx) para servir arquivos `.gz` / `.br`.
+
+---
+
+## Documentação Técnica / README (modelo a ser entregue)
+
+**README.md mínimo para submissão** — inclua ao menos:
+
+1. Título do projeto
+2. Sumário (instalação, uso, scripts)
+3. Como rodar em dev e build
+4. Como rodar testes e lint
+5. Como o GitFlow foi aplicado (branches usadas)
+6. Link público do repositório
+7. Checklists de Acessibilidade e Otimização (o que foi implementado)
+8. Instruções para acessar GitHub Pages / deploy
+9. Licença
+
+---
+
+## Templates úteis (copiar para `.github/`)
+
+**PULL_REQUEST_TEMPLATE.md**
+
+```md
+# Descrição
+
+<!-- Descreva brevemente as mudanças -->
+
+## Checklist
+- [ ] Testado localmente
+- [ ] Acessibilidade verificada (tab, foco, leitores)
+- [ ] Documentação atualizada
+- [ ] Commit semântico usado
+```
+
+**ISSUE_TEMPLATE.md**
+
+```md
+---
+name: Bug report
+about: Create a report to help us improve
+---
+
+**Passos para reproduzir**
+1. ...
+2. ...
+
+**Comportamento esperado**
+
+**Comportamento atual**
+```
+
+---
+
+## Dicas rápidas para a entrega (passo a passo)
+
+1. Crie o repositório público no GitHub (nome claro).
+2. Copie a estrutura deste template para o repositório.
+3. Faça commits semânticos em cada mudança relevante.
+4. Abra PRs para `develop` e descreva o que foi feito.
+5. Quando pronto, crie `release/x.y.z`, rode `npm run build` e faça merge para `main`.
+6. Certifique-se de que o repositório é público e que o `README.md` na raiz contém todas as informações pedidas pela atividade.
+
+---
+
+## Observações finais
+
+* Este material é um *template de trabalho* — adapte nomes de scripts, ferramentas e configurações à sua stack (por ex. React, vanilla, Svelte).
+* Se precisar, eu posso gerar os arquivos exatos (`package.json`, `ci.yml`, `release.config.js`, `optimize-images.js`, etc.) num próximo passo — porém este documento já contém as instruções e snippets necessários para você criar o repositório e finalizar a entrega.
+
+---
+
+> Boa entrega — se quiser, eu gero agora os arquivos completos em formato pronto pra copiar e colar (package.json + workflows + scripts + exemplos de código). Quer que eu crie isso agora como arquivos prontos?
